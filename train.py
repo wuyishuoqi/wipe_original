@@ -255,6 +255,8 @@ class Trainer:
       "HreformerV10NoDual",
       "HreformerV10NoRAF",
       "HreformerV10NoGraph",
+      "HreformerV10NoEVT",
+      "HreformerV10FixedEVT",
       "EvtformerV4",
       "EvtformerV7",
       "EvtformerV8",
@@ -1173,6 +1175,16 @@ class TrainerHreformerV10NoRAF(TrainerHreformerV10):
 
 class TrainerHreformerV10NoGraph(TrainerHreformerV10):
   """V10 schedule for the joint-graph ablation."""
+  pass
+
+
+class TrainerHreformerV10NoEVT(TrainerHreformerV10):
+  """V10 schedule for the standard-Transformer EVT ablation."""
+  pass
+
+
+class TrainerHreformerV10FixedEVT(TrainerHreformerV10):
+  """V10 schedule for the fixed two-block EVT ablation."""
   pass
 
 

@@ -300,13 +300,13 @@ inferConfList: list[config.Infer] = [
 #     )
 #   )
 
-# Wpformer on Desk, run 3.
-for i in range(3, 4):
+# Wpformer on Noostruct, run 4.
+for i in range(4, 5):
   model = "Wpformer"
   trianConfList.append(
     config.Train(
       outDir=f"train/model/{model}/{i}",
-      datasetDir=r"/home/teacher2/文档/desk-chair-350-parse-preprocess/",
+      datasetDir=r"/home/teacher2/文档/noostruct-dataset/",
       nTimestep=9,
       fusion="none",
       model=model,
@@ -455,11 +455,6 @@ if __name__ == "__main__":
   # Trainer = train.TrainerEvtformerV8
   # Trainer = train.TrainerEvtformerB1
 
-  # if cliArgs.val:
-  #   for conf in tqdm(valConfList, desc="Conf"):
-  #     Trainer(conf).inference(True)
-  # elif cliArgs.inference:
-  #   for conf in tqdm(inferConfList, desc="Conf"):
   #     Trainer(conf).inference()
   # elif cliArgs.piw:
   #   for conf in tqdm(trianConfList, desc="Conf"):
@@ -470,3 +465,4 @@ if __name__ == "__main__":
       Trainer(conf).train()
   # for conf in tqdm(inferConfList, desc="Conf"):
   #     Trainer(conf).inference()
+

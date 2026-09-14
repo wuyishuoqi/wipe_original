@@ -6,6 +6,8 @@ from model.hreformer_v10 import HreformerV10
 from model.hreformer_v10_no_dual import HreformerV10NoDual
 from model.hreformer_v10_no_raf import HreformerV10NoRAF
 from model.hreformer_v10_no_graph import HreformerV10NoGraph
+from model.hreformer_v10_no_evt import HreformerV10NoEVT
+from model.hreformer_v10_fixed_evt import HreformerV10FixedEVT
 
 # Historical Evtformer/Hreformer versions are optional. HreformerV10 remains
 # available when those archived model files are removed from the project.

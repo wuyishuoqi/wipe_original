@@ -4,7 +4,7 @@
 This script reads the cumulative validation records saved at epoch 19. It
 normalizes every model to the common 17 COCO joints, removes the extra
 first-batch validation point, weights validation batches by sample count, and
-selects exactly one checkpoint per model and dataset.
+compares every model at the same epoch-19 checkpoint.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ OUT_ROOT = ROOT / "out" / "stats" / "model_comparison"
 
 THRESHOLDS = (0.05, 0.10, 0.20, 0.30)
 SELECTION_WEIGHTS = {0.05: 0.25, 0.10: 0.15, 0.20: 0.50, 0.30: 0.10}
+COMPARISON_EPOCH = 19
+LATE_START_EPOCH = 14
 
 JOINT_NAMES = (
   "Nose",
@@ -61,6 +63,11 @@ MODEL_COLORS = {
   "Hreformer (Ours)": "#c62828",
   "WPFormer": "#1565c0",
   "WiSPPN": "#2e7d32",
+}
+MODEL_LINE_STYLES = {
+  "Hreformer (Ours)": "-",
+  "WPFormer": "--",
+  "WiSPPN": "-.",
 }
 
 
@@ -190,7 +197,12 @@ def _load_experiment(spec: ExperimentSpec) -> ExperimentResult:
     SELECTION_WEIGHTS[threshold] * metrics[threshold][:, 0]
     for threshold in THRESHOLDS
   )
-  selected_epoch = int(np.argmax(selection_score))
+  if COMPARISON_EPOCH >= n_epochs:
+    raise ValueError(
+      f"epoch {COMPARISON_EPOCH} is unavailable in {spec.run_dir}; "
+      f"only {n_epochs} epochs were recorded"
+    )
+  selected_epoch = COMPARISON_EPOCH
   return ExperimentResult(
     spec=spec,
     source_epoch_dir=source_epoch_dir,
@@ -297,6 +309,7 @@ def _save_manifest(all_results: dict[str, list[ExperimentResult]]):
   manifest = {
     "generated_at": datetime.now().astimezone().isoformat(),
     "metric_scope": "validation",
+    "checkpoint_protocol": f"fixed epoch {COMPARISON_EPOCH} for every model",
     "common_joint_protocol": "17 COCO joints; WiSPPN neck excluded",
     "thresholds": THRESHOLDS,
     "selection_weights": {
@@ -332,7 +345,7 @@ def _plot_thresholds(out_dir: Path, dataset: str, results: list[ExperimentResult
   axis.set_xticks(x, [f"PCK@{threshold:.2f}" for threshold in THRESHOLDS])
   axis.set_ylim(0.0, 1.02)
   axis.set_ylabel("PCK")
-  axis.set_title(f"{dataset}: selected-checkpoint PCK")
+  axis.set_title(f"{dataset}: Epoch {COMPARISON_EPOCH} PCK")
   axis.legend(loc="lower right")
   _format_percent_axis(axis)
   figure.tight_layout()
@@ -355,24 +368,22 @@ def _plot_convergence(
       epochs,
       values,
       linewidth=2,
+      linestyle=MODEL_LINE_STYLES[result.spec.model],
       label=result.spec.model,
       color=MODEL_COLORS[result.spec.model],
-    )
-    epoch = result.selected_epoch
-    axis.scatter(
-      [epoch],
-      [values[epoch]],
-      color=MODEL_COLORS[result.spec.model],
-      s=32,
-      zorder=3,
     )
   axis.set_xlabel("Epoch")
   axis.set_ylabel(f"PCK@{threshold:.2f}")
   axis.set_title(f"{dataset}: PCK@{threshold:.2f} convergence")
-  axis.set_xticks(range(12, 20) if late_only else range(0, 20, 2))
+  axis.set_xticks(
+    range(LATE_START_EPOCH, 20) if late_only else range(0, 20, 2)
+  )
   if late_only:
-    axis.set_xlim(12, 19)
-    visible = np.concatenate([result.metrics[threshold][12:, 0] for result in results])
+    axis.set_xlim(LATE_START_EPOCH, 19)
+    visible = np.concatenate([
+      result.metrics[threshold][LATE_START_EPOCH:, 0]
+      for result in results
+    ])
     margin = max(0.002, (visible.max() - visible.min()) * 0.12)
     axis.set_ylim(max(0.0, visible.min() - margin), min(1.0, visible.max() + margin))
   else:
