@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fair comparison of HreformerV10, WPFormer, and WiSPPN.
+"""Fair comparison of HreformerV10, WPFormer, WiSPPN, and WPNet.
 
 This script reads the cumulative validation records saved at epoch 19. It
 normalizes every model to the common 17 COCO joints, removes the extra
@@ -28,6 +28,21 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
 import numpy as np
 import pandas as pd
+
+
+# Publication typography. Keep all exported comparison figures consistent and
+# embed the installed Arial TrueType font in PDF output.
+plt.rcParams.update({
+  "font.family": "Arial",
+  "font.size": 12,
+  "axes.labelsize": 14,
+  "axes.titlesize": 15,
+  "xtick.labelsize": 12,
+  "ytick.labelsize": 12,
+  "legend.fontsize": 12,
+  "pdf.fonttype": 42,
+  "ps.fonttype": 42,
+})
 
 
 ROOT = Path(__file__).resolve().parent
@@ -63,11 +78,13 @@ MODEL_COLORS = {
   "Hreformer (Ours)": "#c62828",
   "WPFormer": "#1565c0",
   "WiSPPN": "#2e7d32",
+  "WPNet": "#ef6c00",
 }
 MODEL_LINE_STYLES = {
   "Hreformer (Ours)": "-",
   "WPFormer": "--",
   "WiSPPN": "-.",
+  "WPNet": ":",
 }
 
 
@@ -95,6 +112,7 @@ EXPERIMENTS = {
     ExperimentSpec("Desk", "Hreformer (Ours)", TRAIN_ROOT / "HreformerV10" / "0"),
     ExperimentSpec("Desk", "WPFormer", TRAIN_ROOT / "Wpformer" / "0"),
     ExperimentSpec("Desk", "WiSPPN", TRAIN_ROOT / "Wisppn" / "0"),
+    ExperimentSpec("Desk", "WPNet", TRAIN_ROOT / "Wpnet" / "0"),
   ),
   "Noostruct": (
     ExperimentSpec(
@@ -102,6 +120,7 @@ EXPERIMENTS = {
     ),
     ExperimentSpec("Noostruct", "WPFormer", TRAIN_ROOT / "Wpformer" / "1"),
     ExperimentSpec("Noostruct", "WiSPPN", TRAIN_ROOT / "Wisppn" / "1"),
+    ExperimentSpec("Noostruct", "WPNet", TRAIN_ROOT / "Wpnet" / "1"),
   ),
   "Obstacle": (
     ExperimentSpec(
@@ -109,6 +128,7 @@ EXPERIMENTS = {
     ),
     ExperimentSpec("Obstacle", "WPFormer", TRAIN_ROOT / "Wpformer" / "2"),
     ExperimentSpec("Obstacle", "WiSPPN", TRAIN_ROOT / "Wisppn" / "2"),
+    ExperimentSpec("Obstacle", "WPNet", TRAIN_ROOT / "Wpnet" / "2"),
   ),
 }
 
@@ -328,9 +348,9 @@ def _format_percent_axis(axis):
 
 
 def _plot_thresholds(out_dir: Path, dataset: str, results: list[ExperimentResult]):
-  figure, axis = plt.subplots(figsize=(8.2, 4.8))
+  figure, axis = plt.subplots(figsize=(8.4, 5.1))
   x = np.arange(len(THRESHOLDS))
-  width = 0.24
+  width = 0.19
   offsets = np.arange(len(results)) - (len(results) - 1) / 2
   for offset, result in zip(offsets, results):
     epoch = result.selected_epoch
@@ -345,8 +365,16 @@ def _plot_thresholds(out_dir: Path, dataset: str, results: list[ExperimentResult
   axis.set_xticks(x, [f"PCK@{threshold:.2f}" for threshold in THRESHOLDS])
   axis.set_ylim(0.0, 1.02)
   axis.set_ylabel("PCK")
-  axis.set_title(f"{dataset}: Epoch {COMPARISON_EPOCH} PCK")
-  axis.legend(loc="lower right")
+  axis.set_title(f"{dataset}: Epoch {COMPARISON_EPOCH} PCK", pad=30)
+  axis.legend(
+    loc="lower center",
+    bbox_to_anchor=(0.5, 1.01),
+    ncol=len(results),
+    frameon=False,
+    fontsize=11,
+    columnspacing=1.0,
+    handletextpad=0.5,
+  )
   _format_percent_axis(axis)
   figure.tight_layout()
   figure.savefig(out_dir / "pck_thresholds.pdf", bbox_inches="tight")
@@ -360,7 +388,7 @@ def _plot_convergence(
   threshold: float,
   late_only: bool,
 ):
-  figure, axis = plt.subplots(figsize=(8.2, 4.8))
+  figure, axis = plt.subplots(figsize=(8.4, 5.1))
   for result in results:
     values = result.metrics[threshold][:, 0]
     epochs = np.arange(len(values))
@@ -374,7 +402,7 @@ def _plot_convergence(
     )
   axis.set_xlabel("Epoch")
   axis.set_ylabel(f"PCK@{threshold:.2f}")
-  axis.set_title(f"{dataset}: PCK@{threshold:.2f} convergence")
+  axis.set_title(f"{dataset}: PCK@{threshold:.2f} convergence", pad=30)
   axis.set_xticks(
     range(LATE_START_EPOCH, 20) if late_only else range(0, 20, 2)
   )
@@ -389,7 +417,15 @@ def _plot_convergence(
   else:
     axis.set_xlim(0, 19)
     axis.set_ylim(0.0, 1.02)
-  axis.legend(loc="lower right")
+  axis.legend(
+    loc="lower center",
+    bbox_to_anchor=(0.5, 1.01),
+    ncol=len(results),
+    frameon=False,
+    fontsize=11,
+    columnspacing=1.0,
+    handletextpad=0.5,
+  )
   _format_percent_axis(axis)
   figure.tight_layout()
   threshold_name = f"pck{int(threshold * 100):03d}"
@@ -404,9 +440,9 @@ def _plot_joints(
   results: list[ExperimentResult],
   threshold: float,
 ):
-  figure, axis = plt.subplots(figsize=(13.5, 5.2))
+  figure, axis = plt.subplots(figsize=(13.5, 5.8))
   x = np.arange(len(JOINT_NAMES))
-  width = 0.25
+  width = 0.20
   offsets = np.arange(len(results)) - (len(results) - 1) / 2
   all_values = []
   for offset, result in zip(offsets, results):
@@ -422,10 +458,23 @@ def _plot_joints(
   values = np.concatenate(all_values)
   margin = max(0.01, (values.max() - values.min()) * 0.10)
   axis.set_ylim(max(0.0, values.min() - margin), min(1.0, values.max() + margin))
-  axis.set_xticks(x, JOINT_NAMES, rotation=45, ha="right")
-  axis.set_ylabel(f"PCK@{threshold:.2f}")
-  axis.set_title(f"{dataset}: per-joint PCK@{threshold:.2f}")
-  axis.legend(loc="lower left")
+  axis.set_xticks(
+    x, JOINT_NAMES, rotation=45, ha="right", fontsize=22
+  )
+  axis.tick_params(axis="y", labelsize=22)
+  axis.set_ylabel(f"PCK@{threshold:.2f}", fontsize=26)
+  axis.set_title(
+    f"{dataset}: per-joint PCK@{threshold:.2f}", fontsize=26, pad=54
+  )
+  axis.legend(
+    loc="lower center",
+    bbox_to_anchor=(0.5, 1.01),
+    ncol=len(results),
+    frameon=False,
+    fontsize=20,
+    columnspacing=1.2,
+    handletextpad=0.5,
+  )
   _format_percent_axis(axis)
   figure.tight_layout()
   figure.savefig(out_dir / f"joints_pck{int(threshold * 100):03d}.pdf", bbox_inches="tight")

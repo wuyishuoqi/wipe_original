@@ -57,7 +57,7 @@ COCO_SKELETON = (
   (3, 5), (4, 6),
 )
 
-METHODS = ("Ground Truth", "Hreformer", "WPFormer", "WiSPPN")
+METHODS = ("Ground Truth", "Hreformer", "WPFormer", "WiSPPN", "WPNet")
 EDGE_COLORS = (
   "#f6c445", "#f6c445", "#f6c445", "#f6c445",
   "#52b788", "#25a9e0", "#25a9e0", "#f28e2b", "#f28e2b",
@@ -87,6 +87,7 @@ MODEL_SPECS = {
   "Hreformer": ("HreformerV10", "HreformerV10"),
   "WPFormer": ("Wpformer", "Wpformer"),
   "WiSPPN": ("Wisppn", "Wisppn"),
+  "WPNet": ("Wpnet", "Wpnet"),
 }
 
 
@@ -165,7 +166,7 @@ def _draw_pose(
   canvas = image.convert("RGB").copy()
   draw = ImageDraw.Draw(canvas)
   width, height = canvas.size
-  line_width = max(3, round(min(width, height) / 270))
+  line_width = max(4, round(min(width, height) / 180))
   radius = max(5, round(min(width, height) / 170))
   visibility = (
     np.ones(17, dtype=bool) if visibility is None else visibility.astype(bool)
@@ -240,15 +241,19 @@ def make_pose_comparison_row(
   wpformer_pred: np.ndarray,
   wisppn_pred: np.ndarray,
   visibility: np.ndarray | None = None,
+  wpnet_pred: np.ndarray | None = None,
 ) -> Image.Image:
+  predictions = [gt_keypoints, hreformer_pred, wpformer_pred, wisppn_pred]
+  if wpnet_pred is not None:
+    predictions.append(wpnet_pred)
   views = [
     make_dual_view(rgb_image, points, visibility)
-    for points in (gt_keypoints, hreformer_pred, wpformer_pred, wisppn_pred)
+    for points in predictions
   ]
   gap = max(8, rgb_image.width // 120)
   result = Image.new(
     "RGB",
-    (sum(view.width for view in views) + gap * 3, rgb_image.height),
+    (sum(view.width for view in views) + gap * (len(views) - 1), rgb_image.height),
     "white",
   )
   x = 0
@@ -260,8 +265,9 @@ def make_pose_comparison_row(
 
 def make_pose_comparison_grid(samples: list[dict], save_path: Path):
   rows = len(samples)
+  n_methods = len(METHODS)
   figure, axes = plt.subplots(
-    rows, 8, figsize=(20, 1.45 * rows + 0.35), squeeze=False
+    rows, n_methods * 2, figsize=(5.0 * n_methods, 1.45 * rows + 0.35), squeeze=False
   )
   for row, sample in enumerate(samples):
     image = sample["image"]
@@ -278,7 +284,7 @@ def make_pose_comparison_grid(samples: list[dict], save_path: Path):
       axis.set_axis_off()
 
   figure.subplots_adjust(
-    left=0.045, right=0.995, top=0.93, bottom=0.02, wspace=0.018, hspace=0.04
+    left=0.036, right=0.995, top=0.93, bottom=0.02, wspace=0.018, hspace=0.04
   )
   for method_idx, method in enumerate(METHODS):
     left = axes[0, method_idx * 2].get_position()
@@ -289,12 +295,12 @@ def make_pose_comparison_grid(samples: list[dict], save_path: Path):
       method,
       ha="center",
       va="bottom",
-      fontsize=13,
+      fontsize=14,
     )
   for row, sample in enumerate(samples):
     position = axes[row, 0].get_position()
     figure.text(
-      0.038,
+      0.030,
       (position.y0 + position.y1) / 2,
       sample.get(
         "sample_label", f"Sample {row + 1}\n#{sample['sample_index']}"
@@ -413,6 +419,11 @@ def _auto_select(
       "Hreformer Mean Error": difficulty[position],
       "WPFormer Mean Error": joint_errors["WPFormer"][position].mean(),
       "WiSPPN Mean Error": joint_errors["WiSPPN"][position].mean(),
+      **(
+        {"WPNet Mean Error": joint_errors["WPNet"][position].mean()}
+        if "WPNet" in joint_errors
+        else {}
+      ),
       "Overall Gain": overall_gain[position],
       "Arm Gain": arm_gain[position],
       "Leg Gain": leg_gain[position],
@@ -446,7 +457,7 @@ def _resolve_device(value: str) -> torch.device:
 
 def main():
   parser = argparse.ArgumentParser(
-    description="Generate aligned Ground Truth/Hreformer/WPFormer/WiSPPN pose figures."
+    description="Generate aligned Ground Truth/Hreformer/WPFormer/WiSPPN/WPNet pose figures."
   )
   parser.add_argument("--dataset", choices=DATASETS, default="Desk")
   parser.add_argument("--epoch", type=int, default=19)
@@ -498,7 +509,7 @@ def main():
   inputs = _load_inputs(dataset, inference_indices)
   predictions = {
     method: _predict(method, checkpoints[method], inputs, device, args.batch_size)
-    for method in ("Hreformer", "WPFormer", "WiSPPN")
+    for method in MODEL_SPECS
   }
 
   gt_raw = [dataset._getKeypointsFromMmpose(int(index)) for index in inference_indices]
