@@ -2,6 +2,7 @@ from model.piw import Piw
 from model.wpnet import Wpnet
 from model.wisppn import Wisppn
 from model.wpformer import Wpformer
+from model.hpeli import HpeLi
 from model.hreformer_v10 import HreformerV10
 from model.hreformer_v10_no_dual import HreformerV10NoDual
 from model.hreformer_v10_no_raf import HreformerV10NoRAF

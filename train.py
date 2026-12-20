@@ -230,6 +230,7 @@ class Trainer:
       )
     elif self.conf.model in (
       "Wpformer",
+      "HpeLi",
       "Evtformer",
       "EvtformerB1",
       "EvtformerNoDual",
@@ -1186,6 +1187,22 @@ class TrainerHreformerV10NoEVT(TrainerHreformerV10):
 class TrainerHreformerV10FixedEVT(TrainerHreformerV10):
   """V10 schedule for the fixed two-block EVT ablation."""
   pass
+
+
+class TrainerHpeLi(TrainerHreformerV10):
+  """HPE-Li (ECCV 2024) trainer aligned with HreformerV10's schedule.
+
+  Uses the exact same 4-stage late LR decay and freezes the regression head's
+  BatchNorm1d layer starting at epoch 13.
+  """
+
+  def _setModelTrainMode(self, epoch: int):
+    TrainerWpformer._setModelTrainMode(self, epoch)
+    if epoch >= 13:
+      model = self.model.module if isinstance(
+        self.model, torch.nn.DataParallel
+      ) else self.model
+      model.regression.bn.eval()
 
 
 class TrainerEvtformerV8(TrainerWpformer):
